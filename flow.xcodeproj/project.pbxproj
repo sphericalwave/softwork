@@ -95,6 +95,9 @@
 				iOS/Views/RootView.swift = (
 					ios,
 				);
+				iOS/Views/Settings/CalorieHistorySection.swift = (
+					ios,
+				);
 				iOS/Views/Settings/SettingsView.swift = (
 					ios,
 				);

@@ -62,10 +62,12 @@ public enum CalorieEstimator {
 
     /// Active energy grouped into `bucket`-second intervals. Time between
     /// readings is credited at the earlier reading's rate and capped at
-    /// `maxGap`, so a dropout adds nothing it didn't measure.
+    /// `maxGap`, so a dropout adds nothing it didn't measure. `factor` is the
+    /// sport's share of the estimate kept (`CalorieModel.sportFactor`).
     public static func activeEnergy(
         points: [HRPoint],
         profile: CalorieProfile,
+        factor: Double = 1,
         maxGap: TimeInterval = HRPoint.maxGap,
         bucket: TimeInterval = 60
     ) -> [EnergyInterval] {
@@ -76,7 +78,7 @@ public enum CalorieEstimator {
             let p = points[i]
             let dt = min(max(points[i + 1].t - p.t, 0), maxGap)
             guard dt > 0 else { continue }
-            let kcal = activeKcalPerMinute(bpm: p.bpm, profile: profile) * dt / 60
+            let kcal = activeKcalPerMinute(bpm: p.bpm, profile: profile) * factor * dt / 60
             let index = Int((p.t / bucket).rounded(.down))
             if let c = current, c.index == index {
                 current = (index, c.start, p.t + dt, c.kcal + kcal)

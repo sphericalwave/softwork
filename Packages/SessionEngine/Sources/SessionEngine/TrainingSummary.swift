@@ -73,7 +73,7 @@ public struct TrainingSummary: Sendable, Equatable {
     public let sparringSeconds: TimeInterval
     /// Time above each round's ceiling, summed over rounds.
     public let secondsOverCeiling: TimeInterval
-    /// Per-minute active energy; empty without a calorie profile.
+    /// Per-minute active energy (current `CalorieModel`); empty without a calorie profile.
     public let energy: [EnergyInterval]
     /// nil when there is no calorie profile to estimate with.
     public let activeCalories: Double?
@@ -105,7 +105,8 @@ public struct TrainingSummary: Sendable, Equatable {
             return total + Self.seconds(in: inRound, above: round.ceilingBPM, maxGap: maxGap)
         }
         if let profile {
-            energy = CalorieEstimator.activeEnergy(points: points, profile: profile, maxGap: maxGap)
+            energy = CalorieEstimator.activeEnergy(points: points, profile: profile,
+                                                   factor: CalorieModel.sportFactor(for: kind), maxGap: maxGap)
             activeCalories = energy.reduce(0) { $0 + $1.kcal }
         } else {
             energy = []

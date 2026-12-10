@@ -35,6 +35,9 @@ final class DuplicateWorkoutViewModel {
         /// Copied readings, seconds from the new start.
         let points: [HRPoint]
         let kcal: Double?
+        /// Model tags for `kcal` when it is flow's own heart-rate estimate;
+        /// nil when it came from another app's workout.
+        let kcalModel: [String: Any]?
         let summary: (average: Int, max: Int)?
     }
 
@@ -80,9 +83,20 @@ final class DuplicateWorkoutViewModel {
     var preview: Preview? {
         guard let sourceWorkout else { return nil }
         let points = HeartRateCopy.scaled(readings, from: source.duration, to: duration)
-        return Preview(points: points,
-                       kcal: WorkoutDuplicate.scaledEnergy(service.activeKcal(of: sourceWorkout),
-                                                           from: source.duration, to: duration),
+        var kcal = WorkoutDuplicate.scaledEnergy(service.activeKcal(of: sourceWorkout),
+                                                 from: source.duration, to: duration)
+        // flow's own estimate carries over in the current calorie model: an
+        // untagged (version 1) source is brought up to date first.
+        let kind = WorkoutKind(rawValue: source.kindRaw)
+        let isOwn = sourceWorkout.sourceRevision.source.bundleIdentifier == HKSource.default().bundleIdentifier
+        var kcalModel: [String: Any]?
+        if isOwn, let kind {
+            if CalorieModel.version(of: sourceWorkout.metadata) < CalorieModel.version, let raw = kcal {
+                kcal = CalorieModel.updated(fromVersion1: raw, kind: kind)
+            }
+            kcalModel = CalorieModel.metadata(for: kind)
+        }
+        return Preview(points: points, kcal: kcal, kcalModel: kcalModel,
                        summary: WorkoutDuplicate.bpmSummary(points))
     }
 
@@ -118,7 +132,8 @@ final class DuplicateWorkoutViewModel {
         guard let sourceWorkout, let preview else { throw WorkoutDuplicateService.DuplicateError.sourceMissing }
         let sessionID = UUID()
         let created = try await service.create(from: sourceWorkout, points: preview.points, start: start,
-                                               duration: duration, kcal: preview.kcal, sessionID: sessionID)
+                                               duration: duration, kcal: preview.kcal,
+                                               kcalModel: preview.kcalModel, sessionID: sessionID)
         didChange = true
 
         let record = TrainingSessionRecord(id: sessionID, startedAt: start, kindRaw: source.kindRaw, hrMax: source.hrMax)
@@ -131,6 +146,9 @@ final class DuplicateWorkoutViewModel {
             record.maxBPM = preview.summary?.max
         }
         record.activeCalories = preview.kcal
+        // Already current: flow's estimate was updated above, and another
+        // app's energy isn't flow's to rescale.
+        record.kcalModelVersion = CalorieModel.version
         context.insert(record)
         do {
             try context.save()

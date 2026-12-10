@@ -33,6 +33,10 @@ public final class TrainingSessionRecord {
     /// Free text the athlete adds after the session. Added in FlowSchemaV3.
     public var notes: String = ""
 
+    /// `CalorieModel.version` that `activeCalories` (and the Health energy)
+    /// was computed with. Sessions from before FlowSchemaV4 are 1.
+    public var kcalModelVersion: Int = 1
+
     public init(id: UUID, startedAt: Date, kindRaw: String, hrMax: Int) {
         self.id = id
         self.startedAt = startedAt
