@@ -30,6 +30,10 @@ struct RootView: View {
     }
 
     private static let sparTab = 3
+    private static let settingsTab = 2
+
+    @State private var showKcalPrompt = false
+    @State private var kcalPlan: KcalHistoryUpdater.Plan?
 
     private var hrMax: Int {
         MaxHeartRate.effective(override: hrMaxOverride, age: health.ageInYears(), formula: maxHRFormula)
@@ -62,6 +66,22 @@ struct RootView: View {
                 ErrorLog.shared.error("Health", "Health authorization request failed", error: error)
             }
             await refresh()
+            offerCalorieUpdate()
+        }
+        .alert(kcalPromptTitle, isPresented: $showKcalPrompt) {
+            Button("Update") {
+                UserDefaults.standard.set(true, forKey: KcalHistoryUpdater.promptedKey)
+                selectedTab = Self.settingsTab
+                Task {
+                    await KcalHistoryUpdater.shared.run(context: modelContext)
+                    await refresh()
+                }
+            }
+            Button("Not Now", role: .cancel) {
+                UserDefaults.standard.set(true, forKey: KcalHistoryUpdater.promptedKey)
+            }
+        } message: {
+            Text("BJJ, wrestling and kickboxing now count 75% of the heart-rate estimate. Your old numbers are backed up first. You can also do this later in Settings.")
         }
         // Training sessions not yet in Health are retried at launch and on
         // every return to the foreground, whichever tab is showing.
@@ -69,6 +89,21 @@ struct RootView: View {
             guard phase == .active else { return }
             Task { await HealthSessionSync.shared.syncPending(context: modelContext) }
         }
+    }
+
+    /// Asked once: past sessions on the old calorie estimate can be updated.
+    private func offerCalorieUpdate() {
+        guard !UserDefaults.standard.bool(forKey: KcalHistoryUpdater.promptedKey) else { return }
+        let plan = KcalHistoryUpdater.plan(context: modelContext)
+        guard plan.sessions > 0 else { return }
+        kcalPlan = plan
+        showKcalPrompt = true
+    }
+
+    private var kcalPromptTitle: String {
+        guard let plan = kcalPlan else { return "Update past sessions?" }
+        let sessions = plan.sessions == 1 ? "1 past session" : "\(plan.sessions) past sessions"
+        return "Update \(sessions) to the new calorie estimate? \(Int(plan.oldKcal.rounded()).formatted()) → \(Int(plan.newKcal.rounded()).formatted()) kcal"
     }
 
     private func openSpar() {

@@ -87,8 +87,10 @@ final class WorkoutDuplicateService {
     /// new start, already fitted to `duration`. `sessionID` is the sync
     /// identifier, as for workouts flow records, so a later type change on
     /// the session finds this workout.
+    /// `kcalModel` tags the energy and workout when `kcal` is flow's own
+    /// heart-rate estimate (`CalorieModel.metadata`).
     func create(from source: HKWorkout, points: [HRPoint], start: Date, duration: TimeInterval,
-                kcal: Double?, sessionID: UUID) async throws -> Created {
+                kcal: Double?, kcalModel: [String: Any]?, sessionID: UUID) async throws -> Created {
         guard store.authorizationStatus(for: .workoutType()) == .sharingAuthorized else {
             throw DuplicateError.workoutsNotAllowed
         }
@@ -117,7 +119,8 @@ final class WorkoutDuplicateService {
                                             start: start, end: end,
                                             metadata: [Self.duplicatedFromKey: source.uuid.uuidString,
                                                        HeartRateCopyService.batchKey: batch.uuidString,
-                                                       HKMetadataKeyWasUserEntered: true]))
+                                                       HKMetadataKeyWasUserEntered: true]
+                                                .merging(kcalModel ?? [:]) { _, new in new }))
         }
         samples.removeAll { store.authorizationStatus(for: $0.sampleType) != .sharingAuthorized }
 
@@ -133,6 +136,9 @@ final class WorkoutDuplicateService {
         }
         if let brand = source.metadata?[HKMetadataKeyWorkoutBrandName] {
             metadata[HKMetadataKeyWorkoutBrandName] = brand
+        }
+        if kcal != nil, let kcalModel {
+            metadata.merge(kcalModel) { _, new in new }
         }
 
         do {

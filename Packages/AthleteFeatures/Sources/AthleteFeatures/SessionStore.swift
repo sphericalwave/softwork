@@ -70,6 +70,7 @@ final class SessionStore {
         record.averageBPM = summary.averageBPM
         record.maxBPM = summary.maxBPM
         record.activeCalories = summary.activeCalories
+        if summary.activeCalories != nil { record.kcalModelVersion = CalorieModel.version }
         record.timeoutCount = summary.timeoutCount
         record.secondsOverCeiling = summary.secondsOverCeiling
         save()

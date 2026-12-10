@@ -123,6 +123,8 @@ struct SettingsView: View {
                     Text("Training calories are estimated from heart rate using your sex, weight and age (birth date from Health). Leave these on From Health to use what Health has.")
                 }
 
+                CalorieHistorySection(onChange: onChange)
+
                 Section("Health Access") {
                     Button("Re-request Health permissions") {
                         Task {
